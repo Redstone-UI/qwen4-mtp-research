@@ -1,0 +1,63 @@
+\clearpage
+\parttitle{8}{Reproduction and limitations}
+Run \texttt{python analysis.py} on the archived traces with Python 3.11+
+to reconstruct rates, the target budget and every nondominated point
+in the copy frontier. \texttt{python -m unittest -v} checks the
+recurrence against explicitly simulated small schedules, verifies
+the fitted policy and audits paid prefix decisions. Rebuilding Figure 1
+uses \texttt{python plot.py} with ReportLab. Full inference requires
+the separate GGUF files and pinned Windows runtime. See the repository
+for commands, prompts, timing records, per-round probabilities and
+the model build manifest.
+
+The exposures are small and correlated, with only one machine, fixed
+prompt order in the chat suite, memory pressure and no control for
+thermal or background load. Short generated answers can make prefill
+dominate request time. Changing experts changes the function, output
+lengths and potentially quality. This experiment does not measure
+perplexity, long-context scaling or power. It cannot certify a
+hardware-wide Pareto optimum. Randomized paired repetitions, larger
+unseen tasks, and a target with reproducible batching would strengthen
+the evidence.
+
+\begingroup\small
+\begin{thebibliography}{10}
+\setlength{\itemsep}{3pt}
+\bibitem{leviathan} Y. Leviathan, M. Kalman and Y. Matias.
+\href{https://proceedings.mlr.press/v202/leviathan23a.html}
+{Fast Inference from Transformers via Speculative Decoding}.
+ICML, PMLR 202, 2023.
+\bibitem{chen} C. Chen et al.
+\href{https://arxiv.org/abs/2302.01318}
+{Accelerating Large Language Model Decoding with Speculative Sampling}.
+arXiv:2302.01318, 2023.
+\bibitem{matrix} OpenAI.
+\href{https://github.com/openai/math/blob/231fff3d84657fd4e36282e32c099d048bbe6b68/preprints/The-matrix-multiplication-exponent-is-nine-fourths-November-24-2026/README.md}
+{The matrix multiplication exponent is nine fourths}.
+OpenAI Math Release, November 24, 2026 edition.
+\bibitem{rect} OpenAI.
+\href{https://github.com/openai/math/blob/231fff3d84657fd4e36282e32c099d048bbe6b68/lean/docs/107.md}
+{Exact square and rectangular matrix multiplication exponents over every field}.
+Lean formalization scope, document 107, 2026.
+\bibitem{specdec} K. Huang et al.
+\href{https://arxiv.org/abs/2405.19715}
+{SpecDec++: Boosting Speculative Decoding via Adaptive Candidate Lengths}.
+arXiv:2405.19715, 2024.
+\bibitem{disco} J. Mamou et al.
+\href{https://arxiv.org/abs/2405.04304}
+{Dynamic Speculation Lookahead Accelerates Speculative Decoding of Large Language Models}.
+arXiv:2405.04304, 2024.
+\bibitem{sequoia} Z. Chen et al.
+\href{https://arxiv.org/abs/2402.12374}
+{Sequoia: Scalable, Robust, and Hardware-aware Speculative Decoding}.
+arXiv:2402.12374, 2024.
+\bibitem{suffix} G. Oliaro et al.
+\href{https://arxiv.org/abs/2411.04975}
+{SuffixDecoding: Extreme Speculative Decoding for Emerging AI Applications}.
+arXiv:2411.04975, 2024.
+\bibitem{moe} J. Xie et al.
+\href{https://arxiv.org/abs/2607.12696}
+{Less Experts, Faster Decoding: Cost-Aware Speculative Decoding for Mixture-of-Experts}.
+arXiv:2607.12696, 2026.
+\end{thebibliography}
+\endgroup

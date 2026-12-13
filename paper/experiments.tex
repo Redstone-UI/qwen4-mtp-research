@@ -1,0 +1,174 @@
+\secstart{4}{Completion measurements}
+\topic{Environment.}
+We use a Windows PC with 32 GB of system memory, an AMD Ryzen 7 H 260
+and integrated Radeon 780M graphics. Inference is CPU-only. The model
+is a mixed-precision Qwen4-35B-A3B GGUF with higher-precision expert
+weights in the last eight layers and 14 of 256 experts routed. We
+restore 30 original NextN tensors from a pinned IQ4 source, retaining
+the calibrated trunk and separate table. The server and native harness
+use llama.cpp revision \texttt{78ab1ed22}, a 4,096-token context,
+eight decode and eight batch threads, one sequence and greedy selection.
+The native harness reserves five target rollback slots for all modes.
+
+\topic{Metric.}
+For output lengths $n_a$ excluding EOS, decode seconds $t_a$ and
+request durations $w_a$, report
+$R=\sum_a(n_a-1)_+/\sum_a t_a$ and
+$R_{\rm all}=\sum_a n_a/\sum_a w_a$.
+The first output comes from prefill. EOS costs time but is not delivered.
+Native request time includes reset, prefill and decoding. It excludes
+tokenization, model load, output conversion and grading. The server
+uses its reported generation time and client wall time, respectively.
+Both run after warm-up. Compare rates within each harness.
+
+\begin{center}\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Harness & Width & $R$ & $R_{\rm all}$ & Accepted / proposed & Exact\\
+\midrule
+Server &0&8.952&6.802&0 / 0&3/3\\
+&1&9.938&7.168&82 / 107&0/3\\
+&2&11.166&8.567&106 / 161&0/3\\
+&3&11.477&9.036&117 / 214&0/3\\
+&4&11.428&9.617&124 / 255&0/3\\
+&5&9.397&7.740&126 / 303&0/3\\
+&6&10.054&8.651&127 / 353&0/3\\
+&7&8.532&7.233&129 / 398&0/3\\
+&8&8.078&7.447&126 / 471&1/3\\
+\midrule
+Native calibration &0&11.163&10.259&0 / 0&3/3\\
+&1&15.439&14.064&82 / 105&1/3\\
+&3&14.252&13.123&116 / 210&1/3\\
+&5&12.398&11.523&124 / 303&1/3\\
+\midrule
+Native test &0&12.028&10.933&0 / 0&3/3\\
+&1&14.798&13.036&84 / 103&1/3\\
+&3&14.791&13.101&119 / 204&1/3\\
+&Adaptive&\textbf{16.854}&15.004&113 / 143&1/3\\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small\textbf{Table 2.} Rates in tokens/s. Exact means the entire
+token sequence matches serial in that section. Each row has 189
+delivered tokens. Server and calibration use a museum plan, rainbow
+explanation and Python deduplication. The test rotates mode order across
+gardening, bridge expansion joints and Python chunking prompts. Each
+generates 64 tokens. Only the fixed native calibration traces fit the
+policy.\par}
+
+The adaptive test takes 76 rounds: 36, 25, 7, 4 and 4 rounds at
+widths one through five. Relative to fixed width three it spends
+0.663 s less drafting and 0.901 s less verifying, despite six more
+rounds. Each setting was run once on the three prompts.
+
+\secstart{5}{A 40-request chat audit}
+\topic{Design.}
+The bilingual suite has eight tasks each for extraction, transformation,
+calculation, workflow decisions and SQLite queries. We use the same
+prompts as the older lookup study but run fresh, independent greedy
+generations with the native harness, reasoning disabled and a 256-token
+cap. The grader compares structured answers or query behavior on
+fixtures. We report raw success and a secondary score after unwrapping
+one outer Markdown fence. These local checks give limited evidence about
+quality. Neither prompts nor scores were used in fitting the controller.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Method & Delivered & Decode s & $R$ & $R_{\rm all}$ & Exact & Raw / unwrapped\\
+\midrule
+Serial &1,093 &94.398 &11.579 &7.285 &40/40 &17 / 19\\
+Adaptive &1,091 &66.752 &16.344 &8.166 &38/40 &17 / 19\\
+Adaptive + copy &1,091 &64.110 &17.018 &8.704 &38/40 &17 / 19\\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small\textbf{Table 3.} One run per method with 14 experts.
+Exact is relative to serial. The last column gives two success counts
+out of 40. The adaptive run preceded serial in the same process. The
+copy variant was a later exploratory run.\par}
+
+\topic{Adaptive versus serial.}
+The measured rate ratio was $1.412$ for decode and $1.121$ including
+prefill. The two differing answers, cases 21 and 34, did not change
+their grades. The adaptive path accepted 837 of 965 proposals in 324
+rounds. This count includes accepted EOS whereas delivery excludes EOS.
+Prefill took 71.756 s versus 61.121 s for serial. The process high-water
+working set was 20.53 GiB, a shared peak across both modes. The smallest
+sample of available physical memory during the adaptive run was 333 MiB.
+Mapping model files and reporting a working set does not establish that
+all weights were resident.
+
+\topic{A direct cost test.}
+Of 66.752 s, verification took 54.902 s, drafting 10.698 s and draft
+state repair 1.069 s. At the same trajectory and other costs, only
+$56.734-(66.752-10.698)=0.680$ s would remain for all drafts,
+about 0.70 ms per proposal. Conversely, keeping draft and other costs
+fixed would require 44.884 s or less of verification, an 18.25\%
+reduction. These counterfactuals hold round composition fixed.
+
+\topic{Exploratory suffix splice.}
+If the policy permits another proposal after at least two neural steps,
+match the longest suffix of the current sequence against earlier known
+history in this request. For length $m\ge3$, copy at most
+$\min(m-1,3,\text{remaining width})$ known successors and verify
+immediately. Only 46 of 118 copied tokens survived. Total acceptance
+was 823 of 1,014 in 337 rounds. Outputs matched the adaptive run.
+Draft time fell by 1.17 s and verification by 1.40 s. With no
+randomized repeats we cannot attribute this difference to the splice.
+
+\secstart{6}{Changing how many experts are active}
+\topic{A different target.}
+We reduce the number of routed experts from 14 to eight while retaining
+the same weight files, runtime, prompts and frozen policy. This changes
+the function verified by the decoder. Only 13 of 40 adaptive answers
+match the 14-expert run. The eight-expert answers contain 230 more
+delivered tokens in total. We therefore measure a new serial baseline.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Experts / mode & Delivered & Decode s & $R$ & $R_{\rm all}$ & At goal & Raw / unwrapped\\
+\midrule
+8 serial &1,266 &93.865 &13.487 &9.030 &0/40 &17 / 18\\
+8 adaptive A &1,321 &63.829 &20.696 &11.466 &24/40 &17 / 17\\
+8 adaptive B &1,321 &66.879 &19.752 &11.109 &22/40 &17 / 17\\
+8 pooled &2,642 &130.708 &\textbf{20.213} &11.285 &46/80 &34 / 34\\
+\midrule
+10 adaptive A &1,205 &60.883 &19.792 &10.228 &17/40 &17 / 19\\
+10 adaptive B &1,205 &64.311 &18.737 &10.095 &18/40 &17 / 19\\
+10 pooled &2,410 &125.194 &19.250 &10.161 &35/80 &34 / 38\\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small\textbf{Table 4.} At goal counts individual requests delivering
+at least 19.23 tokens/s. Pooled rates divide total tokens by total
+time. Each pooled row counts the same 40 requests twice.\par}
+
+\topic{Costs with eight experts.}
+Each adaptive run accepted 987 of 1,148 proposals in 404 verification
+rounds, with 40 EOS terminations. Verification took 50.962 and 53.603 s,
+drafting 11.778 and 12.092 s, and repair 0.991 and 1.084 s. Peak process
+working sets were 20.54 and 20.51 GiB. The rate ratio to eight-expert
+serial was 1.499 during decoding and 1.250 including prefill.
+
+\topic{Could a few longer answers explain the result?}
+Both adaptive runs produced the same tokens on all requests. Seven
+answers differed from eight-expert serial. The secondary grade on case
+39 fell from pass to fail. Restricting the comparison to the 33 identical
+outputs gives $908/67.240=13.504$ tokens/s in serial and
+$1{,}816/88.677=20.479$ for the pooled policy. This subset was selected
+after generation and cannot measure quality on the omitted cases.
+
+As a separate sensitivity check, omit each prompt in turn from both
+adaptive runs. The 40 pooled rates range from 20.074 to 20.378 tokens/s.
+Omitting one prompt from run B alone gives 19.612 to 19.991. This tests
+dependence on individual prompts within this suite. It does not quantify
+uncertainty over other devices, workloads or repetitions.
+
+\topic{Exploratory ten-expert setting.}
+The two complete runs produced identical tokens on all 40 requests,
+accepting 921 of 1,054 proposals each. The pooled rate barely clears
+19.23, and the repeat falls below it. We excluded an earlier attempt
+interrupted after four requests. No ten-expert serial run is available
+to estimate a speedup.

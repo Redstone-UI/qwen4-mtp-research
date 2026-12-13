@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+tmp/
+*.aux
+*.log
+*.out
+*.synctex*
+*.gguf
+*.safetensors
+*.bin
+*.env
+benchmark/results/
+benchmark/inference.lock
+benchmark/weights/
+*.building
+*.dll
+*.exe

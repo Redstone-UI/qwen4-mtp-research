@@ -1,0 +1,52 @@
+\secstart{1}{A causal rule for paying for another draft}
+\topic{Setting.}
+For each request a target model prefills the prompt and produces the first
+token. A multi-token prediction (MTP) head then greedily proposes a chain
+of $k$ tokens. A single target call processes the last known token and
+the chain, checking each proposal against its target argmax. Keep the
+accepted prefix and either the first correction or one bonus prediction.
+Trim rejected target state and refresh draft state with target hidden
+vectors. We use one restored NextN layer repeatedly, with a five-token cap.
+
+\topic{Survival and cost.}
+Let $A$ be the number of consecutive accepted proposals in a full round.
+Before paying for proposal $i+1$, the available evidence is
+$q_i=\min_{\ell\le i}p_\ell$, the smallest softmax probability of any
+draft winner already computed. For a bin $B$ of $q_i$ define
+\[
+ \widehat S_j(i,B)=
+ \frac{\sum_{r:q_i(r)\in B}\mathbf 1\{A_r\ge j\}
+       +8\,\overline S_j}{n_{i,B}+8},
+ \qquad
+ \overline S_j=\frac{1}{N}\sum_{r=1}^{N}\mathbf 1\{A_r\ge j\}.
+\]
+The prior uses $N=58$ full, nonterminal calibration rounds at width five.
+We split bins at 0.50, 0.85 and 0.97 with ties going upward. The pooled
+survival estimates are $(0.741,0.517,0.328,0.259,0.224)$.
+The expectation of $\min(A,k)$ is the sum of its first $k$ survival
+probabilities, even when the proposals are dependent.
+
+For each fixed width, subtract draft time from elapsed round time.
+The median remainder $H_k$ includes verification and state repair.
+Across widths 1, 3 and 5, one draft step costs a pooled median
+$d=10.119$ ms. Linear interpolation at 2 and 4 gives
+$H_{1:5}=(103.99,127.73,151.46,171.64,191.81)$ ms.
+Given $i\ge1$, maximize over integers $i\le k\le5$:
+\[
+ U_i(k)=\sum_{j=i+1}^{k}\widehat S_j(i,B)
+ -\frac{\lambda}{1000}\big[H_k-H_i+(k-i)d\big].
+\]
+This is predicted additional accepted length minus the token value of
+additional time. The existing prefix is sunk. Ties favor stopping.
+Execute one step only if the maximizing horizon exceeds $i$, then
+recompute. The first proposal is mandatory if space permits.
+
+\topic{Frozen rule.}
+We price time at the best fixed calibration rate,
+$\lambda=15.439$ tokens/s. Setting $\lambda=19.23$ would stop at one
+proposal from every initial bin. With the calibrated price, propose
+the second token if $p_1\ge0.85$ and each subsequent token if
+$q_i\ge0.97$. The cap, EOS and remaining generation limit take priority.
+The estimates transfer full-width survival to shorter blocks, ignore
+terminal censoring in training and treat overhead as independent of
+confidence. These approximations make the policy a heuristic.

@@ -1,0 +1,71 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm,top=26mm,bottom=25mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,xcolor,graphicx,hyperref}
+\definecolor{navy}{HTML}{13253B}
+\definecolor{accent}{HTML}{007264}
+\hypersetup{colorlinks=true,urlcolor=accent,citecolor=accent,linkcolor=accent,
+  pdftitle={Adaptive decoding on a 32 GB PC},
+  pdfauthor={Redstone-UI / qwen4-mtp-research}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\emergencystretch}{2em}
+\newcommand{\topic}[1]{\par\textbf{\color{navy}#1}\enspace}
+\newcommand{\parttitle}[2]{\par{\sffamily\bfseries\Large\color{navy}#1\enspace #2}\par\medskip}
+\newcommand{\secstart}[2]{\clearpage\parttitle{#1}{#2}}
+\pagestyle{myheadings}
+\markright{\small\sffamily\color{accent}Qwen4-35B-A3B\quad /\quad Single-stream CPU decoding}
+\raggedbottom
+\begin{document}
+\thispagestyle{plain}
+{\sffamily\small\bfseries\color{accent}REDSTONE-UI \quad / \quad TECHNICAL REPORT \hfill 13 DECEMBER 2026\par}
+\vspace{5pt}
+{\sffamily\bfseries\color{navy}\fontsize{23}{27}\selectfont
+Adaptive decoding on a 32 GB PC\par}
+{\sffamily\large\color{navy}A copy-and-patch oracle and adaptive multi-token prediction\\
+for Qwen4-35B-A3B on a consumer CPU\par}
+\vspace{3pt}
+\textbf{Abstract.}
+On a Ryzen 7 H 260 with 32 GB of system memory, can one greedy stream
+exceed 19.23 delivered tokens/s? We restore a prediction head and use
+observed draft confidence to price further proposals. On 40 bilingual
+requests with 14 routed experts, delivery rises from 11.58 to 16.34
+tokens/s. Routing eight experts changes the target model. Its serial
+rate is 13.49, and the same policy reaches 20.70 and 19.75 in two runs.
+Pooled delivery is \textbf{20.21 tokens/s} during decoding and 11.28
+including prefill. The two runs produce identical answers, of which
+33 match eight-expert serial. With ten experts, delivery falls from
+19.79 to 18.74 on repeat, below the target.
+
+We also ask what a perfect historical copy mechanism could do. On a
+separate collection of 40 fixed trajectories we compute the exact
+trade-off between verification time and the number of draft positions a
+predictor must supply beyond one contiguous pointer per round. At measured
+median block prices, free overlapping copy with perfect foresight reaches
+17.15 tokens/s. At least 78 correct substitutions are needed to reach the
+budget in this model. Allowing a new pointer at every position removes that
+requirement. This conditional bound applies only to the stated proposal
+class and price table.
+
+\begin{center}
+\includegraphics[width=\linewidth]{comparison.pdf}
+\end{center}
+{\small\textbf{Figure 1.} Panel A compares measured delivery on 40
+requests at three routing settings. The pooled bar combines both adaptive
+eight-expert runs. Panel B shows an offline optimum with free drafts and
+correct substitutions on separate traces. Dashes mark 19.23 tokens/s.\par}
+
+\topic{Scope of the result.}
+The eight-expert policy clears the aggregate decode target on this
+suite. Individual requests clear it in 24 and 22 cases out of 40.
+Only 13 answers match across the eight- and fourteen-expert adaptive
+runs. Throughput alone cannot establish equivalent quality or perplexity.
+
+{\small\href{https://github.com/Redstone-UI/qwen4-mtp-research}
+{github.com/Redstone-UI/qwen4-mtp-research \quad / \quad Code, traces and reproduction instructions}\par}
+\input{methods}
+\input{oracle}
+\input{experiments}
+\input{discussion}
+\input{references}
+\end{document}

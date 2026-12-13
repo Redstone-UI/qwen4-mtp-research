@@ -1,0 +1,49 @@
+\secstart{7}{Numerical stability and the cost of narrow blocks}
+\topic{Are the outputs identical?}
+Standard speculative sampling can preserve a fixed target distribution
+under its assumptions \cite{leviathan,chen}. Here we use greedy checks
+against the target logits actually produced by a batched backend.
+A different batch layout can change those logits. We replayed identical
+serial token prefixes with the draft head disabled, forcing target
+history in blocks of one, two and four. On the rainbow explanation,
+token 25 changed from ID 97914 to 97889 when going from one to two.
+The winning logit margins were 0.04684 and 0.08459. On the Python task,
+token 55 changed from 1409 to 71093, with margins 0.01241 and 0.11785.
+The width-four replays agreed with width two in both examples. Thus
+batching alone can reproduce these flips without a mistaken proposal.
+This does not exclude other sources of disagreement or diagnose a
+specific kernel. We make no claim of bitwise serial equivalence.
+
+\topic{Does a matrix multiplication exponent of 2.25 imply speedup?}
+The OpenAI preprint of November 24, 2026 and accompanying formalization
+scope \cite{matrix,rect} give the square exponent $9/4$ and, for
+an $n\times n$ matrix times an $n\times n^t$ matrix, the specialization
+\[
+ \omega(1,1,t)=2+\frac{\max(0,2t-1)^2}{4t},\qquad 0<t\le1.
+\]
+The formalized model counts arithmetic operations in division-free
+programs computing formal polynomial identities over a field. The
+formula gives exponent two for $0<t\le1/2$. Actual latency at finite
+shapes depends on further details. For a constant number $b$ of verification
+vectors, direct multiplication already uses $O(bn^2)=O(n^2)$ work.
+One need not substitute $t=0$ into the formula.
+
+In a separate explicit-input model with an arbitrary dense matrix, a
+single vector of all ones makes every matrix entry relevant. If an
+algorithm skips one entry, changing only it changes a correct row sum
+without affecting the observed inputs. Thus worst-case entry reads
+are $\Omega(n^2)$, giving $\Theta(n^2)$ direct work for constant $b$.
+This argument is not a lower bound for a fixed preprocessed network,
+quantized representations or a sparse routed implementation.
+The measurements include memory traffic, dequantization, changing
+expert sets, and state repair. A square exponent alone predicts none
+of these costs. No fast matrix multiplication kernel is used here.
+
+\topic{Related work.}
+SpecDec++ and dynamic speculation lookahead already adapt draft
+length \cite{specdec,disco}. Sequoia optimizes tree structure with
+hardware costs \cite{sequoia}. SuffixDecoding uses history for proposals
+\cite{suffix}. Xie et al.\ analyze expert-dependent speculation costs
+\cite{moe}. Our narrower contribution is an auditable substitution
+frontier for a specific history class, paired with a small, frozen
+prefix-survival controller and measurements including exact-output checks.

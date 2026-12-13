@@ -1,0 +1,115 @@
+\secstart{2}{A finite-trace copy-and-patch frontier}
+\topic{Question.}
+Can a better lookup index alone meet the target? Consider an idealized
+drafter with perfect knowledge of the continuation and free search.
+It chooses one positive integer lag per round, with arbitrary correct
+substitutions called \emph{patches}. It may read its own newly generated
+symbols. We count patches separately from verification time.
+
+For one request concatenate prompt, output and, if observed, a unique EOS
+symbol into $z_0,\ldots,z_{L-1}$. The first output is known from prefill,
+so $i_0=|\mathrm{prompt}|+1$ is the first unresolved index. A round
+advancing $r$ positions requires correct drafts at the first $r-1$.
+The target supplies the last position. With measured widths
+$\mathcal B$, allow arbitrary free truncation of a larger block.
+Verification cost $c$ and minimum patch count $h$ are
+\[
+ c(r)=\min_{b\in\mathcal B:\, b\ge r} V(b), \qquad
+ h_i(r)=\min_{1\le d\le i}
+ \sum_{j=0}^{r-2}\mathbf 1\{z_{i+j}\ne z_{i+j-d}\}.
+\]
+The empty sum is zero. For overlap $j\ge d$ the reference is still
+strictly earlier. For example, after a history ending in $a$, a draft
+of $b,b,b$ can use lag one and patch just the first $b$. A read-only
+lookup index would not generally have this privilege.
+
+\topic{Proposition.}
+Set $D(i_0,0)=0$ and all other entries to infinity. In increasing order
+of $i$, relax every $1\le r\le\min(\max\mathcal B,L-i)$ via
+\[
+ D(i+r,e+h_i(r))\gets
+ \min\{D(i+r,e+h_i(r)),D(i,e)+c(r)\}.
+\]
+The least cost at budget $E$ is $\min_{e\le E}D(L,e)$.
+Discarding a state with both no fewer patches and no lower cost than
+another at the same position preserves this optimum.
+
+\topic{Proof.}
+Fix an offset and a valid round. Every earlier draft equals the trace
+after patching. Thus each unequal pair in the sum must be repaired, and
+repairing exactly those pairs suffices by induction on $j$. Choosing
+the best offset leaves the same prefix as every other successful round.
+All future possibilities depend only on the index and remaining budget.
+The recurrence therefore enumerates every nondominated way to reach
+the next position. Induction on the increasing index proves the claim.
+Any suffix feasible after a dominated state is also feasible from its
+dominator. \hfill$\square$
+
+For independent requests, combine their frontiers by min-plus convolution
+and prune after each merge. Precomputing all $h_i$ costs
+$O(L^2 B)$ by accumulating mismatches per offset for $B=\max\mathcal B$.
+The unpruned per-request recurrence takes $O(LBE)$ time and $O(LE)$
+state space at budget $E$. Combining two curves costs at most
+$O(E^2)$. We include short exhaustive schedule tests with nonmonotone
+prices, early termination and overlapping reads.
+
+\secstart{3}{Where the lookup bound breaks}
+\topic{Inputs.}
+We retain within-request symbol equalities from a previous 40-task
+lookup run. These fixed sequences predate the MTP policy.
+The previous configuration used 14 experts, eight decode and twelve
+batch threads, and a 65,536-token context. It delivered 1,093 tokens
+in 90.617 s (12.06 tokens/s), plus 40 EOS checks. Eight of twelve
+proposals were accepted. End-to-end delivery was 7.83 tokens/s.
+
+A separate target-only experiment used eight threads for both modes and
+a 2,048-token context. After a 100-token prefix, it processed unrelated
+English, Chinese and JSON text in increasing block sizes, then repeated
+size one. Each group had ten calls including the logits argmax. We
+discarded its first two calls and pooled both size-one groups.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Block $b$ &1&2&3&4&6&8&12&16\\
+\midrule
+Median ms &85.25&114.30&149.51&171.19&229.34&241.85&310.89&350.65\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\topic{Budget.}
+The time limit is $1{,}093/19.23=56.8383$ s. We charge for advancing
+through EOS, but never count EOS as user output. At median prices
+zero-patch copying costs 63.7213 s. The best cost with at most 77
+patches is 56.8603 s, versus 56.7888 s at 78. The corresponding 78
+substitutions are a minimum for this relaxation. Identifying them
+causally and paying for them is a different problem.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Assumptions & Zero-patch seconds & Tokens/s & Patches to goal\\
+\midrule
+One pointer, median &63.721&17.153&78\\
+One pointer, mean &64.681&16.898&89\\
+One pointer, minimum per size &59.068&18.504&22\\
+One pointer, filled widths &62.432&17.507&59\\
+New pointer each position &54.197&20.167&0\\
+No copying &96.589&11.316&590\\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small\textbf{Table 1.} All values are offline optima. Filled widths
+use the preceding measured median for a missing intermediate size.
+The last two rows use median prices. No copying charges one patch for
+every correct draft. A fresh pointer per position pays only for symbols
+not seen earlier in this request.\par}
+
+\topic{Scope.}
+The tokenwise oracle exceeds the target by choosing the right previously
+seen symbol at every step for free. It is not a working decoder. Conversely,
+the single-pointer result does not exclude faster kernels, novel-token
+predictors, different trajectories or trees. Even our per-size minima
+can overstate a physical lower bound. Fixed block order, routing,
+context, model variant and system load can all shift the prices.
